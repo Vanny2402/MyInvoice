@@ -36,7 +36,7 @@ public class ProductController {
 			@RequestParam(defaultValue = "50") int size,
 			@RequestParam(defaultValue = "name") String sortBy,
 			@RequestParam(defaultValue = "asc") String direction) {
-		int safeSize = Math.min(Math.max(size, 1), 500);
+		int safeSize = Math.min(Math.max(size, 1), 500); 	
 		Sort sort = direction.equalsIgnoreCase("desc")
 				? Sort.by(resolveProductSortProperty(sortBy)).descending()
 				: Sort.by(resolveProductSortProperty(sortBy)).ascending();

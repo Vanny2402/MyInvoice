@@ -1,14 +1,15 @@
 spring:
   datasource:
      
-#    url: "${SPRING_DATASOURCE_URL:jdbc:postgresql://dpg-dbmsm7nf3r2c73bhtva0-a.virginia-postgres.render.com:5432/nodb_vbus?sslmode=require}"
-#    username: "${SPRING_DATASOURCE_USERNAME:vanny}"
-#    password: "${SPRING_DATASOURCE_PASSWORD:AgYVAy8UFCdGV3JKRMfMfw5nEvOk4kVB}"
+    # url: "${SPRING_DATASOURCE_URL:jdbc:postgresql://dpg-dcaj6ut9el5s739km1j0-a.virginia-postgres.render.com:5432/dec_eksp?sslmode=require}"
+    # username: "${SPRING_DATASOURCE_USERNAME:vanny}"
+    # password: "${SPRING_DATASOURCE_PASSWORD:vtyKKc8XlNEhH9B2UEDYIN7bFFPWIDdx}"
+    # driver-class-name: org.postgresql.Driver
 
-    url: "${SPRING_DATASOURCE_URL:jdbc:postgresql://dpg-dcaj6ut9el5s739km1j0-a.virginia-postgres.render.com:5432/dec_eksp?sslmode=require}"
-    username: "${SPRING_DATASOURCE_USERNAME:vanny}"
-    password: "${SPRING_DATASOURCE_PASSWORD:vtyKKc8XlNEhH9B2UEDYIN7bFFPWIDdx}"
-    driver-class-name: org.postgresql.Driver
+    # url: "${SPRING_DATASOURCE_URL:jdbc:postgresql://dpg-dcchuik0916s73fr5tj0-a.virginia-postgres.render.com:5432/dbtest_br2g?sslmode=require}"
+    # username: "${SPRING_DATASOURCE_USERNAME:dbtest_br2g_user}"
+    # password: "${SPRING_DATASOURCE_PASSWORD:KFeiQ3Jxvvh8U9cJh5f5WPxYCPkSAyYn}"
+    # driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2

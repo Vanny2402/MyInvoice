@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.example.invoicing.dto.ProductListDTO;
+import com.example.invoicing.dto.ProductInventorySummaryDTO;
 import com.example.invoicing.entity.Product;
 import com.example.invoicing.repository.ProductRepository;
 import com.example.invoicing.service.ProductService;
@@ -25,8 +26,13 @@ public class ProductServiceImpl implements ProductService {
 	}
 
 	@Override
-	public Page<ProductListDTO> findPage(Pageable pageable) {
-		return repo.pageAllListProjection(pageable);
+	public Page<ProductListDTO> findPage(String search, Pageable pageable) {
+		return repo.pageAllListProjection(search, pageable);
+	}
+
+	@Override
+	public ProductInventorySummaryDTO getInventorySummary() {
+		return repo.getInventorySummary();
 	}
 
 	@Override

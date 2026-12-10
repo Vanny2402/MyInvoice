@@ -5,7 +5,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
@@ -124,11 +126,12 @@ public class SaleServiceImpl implements SaleService {
             sale.setItems(new ArrayList<>());
         }
 
+        Map<Long, Product> productsById = loadProducts(sale.getItems());
         BigDecimal total = BigDecimal.ZERO;
 
         for (SaleItem item : sale.getItems()) {
 
-            Product product = getProduct(item.getProduct().getId());
+            Product product = productsById.get(item.getProduct().getId());
 
             validateStock(product, item.getQty().intValue());
             decreaseStock(product, item.getQty().intValue());
@@ -227,9 +230,25 @@ public class SaleServiceImpl implements SaleService {
        PRIVATE HELPERS
     ===================================================== */
 
-    private Product getProduct(Long id) {
-        return productRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Product not found"));
+    private Map<Long, Product> loadProducts(List<SaleItem> items) {
+        List<Long> productIds = items.stream()
+                .map(item -> {
+                    if (item.getProduct() == null || item.getProduct().getId() == null) {
+                        throw new IllegalArgumentException("Each sale item must reference a product id");
+                    }
+                    return item.getProduct().getId();
+                })
+                .distinct()
+                .toList();
+
+        Map<Long, Product> productsById = new LinkedHashMap<>();
+        productRepository.findAllById(productIds)
+                .forEach(product -> productsById.put(product.getId(), product));
+
+        if (productsById.size() != productIds.size()) {
+            throw new RuntimeException("Product not found");
+        }
+        return productsById;
     }
 
     private void validateStock(Product product, int qty) {

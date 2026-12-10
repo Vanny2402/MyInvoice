@@ -15,7 +15,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/purchases")
-@CrossOrigin
 @RequiredArgsConstructor
 public class PurchaseController {
 

@@ -1,6 +1,7 @@
 package com.example.invoicing.controller;
 
 import com.example.invoicing.dto.ProductListDTO;
+import com.example.invoicing.dto.ProductInventorySummaryDTO;
 import com.example.invoicing.entity.Product;
 import com.example.invoicing.service.ProductService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,18 +31,25 @@ public class ProductController {
 		return ResponseEntity.ok(service.findAll());
 	}
 
+	@GetMapping("/summary")
+	public ResponseEntity<ProductInventorySummaryDTO> getInventorySummary() {
+		return ResponseEntity.ok(service.getInventorySummary());
+	}
+
 	@GetMapping("/paged")
 	public ResponseEntity<Page<ProductListDTO>> findAllPaged(
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "50") int size,
 			@RequestParam(defaultValue = "name") String sortBy,
-			@RequestParam(defaultValue = "asc") String direction) {
-		int safeSize = Math.min(Math.max(size, 1), 500); 	
+			@RequestParam(defaultValue = "asc") String direction,
+			@RequestParam(defaultValue = "") String search) {
+		int safePage = Math.max(page, 0);
+		int safeSize = Math.min(Math.max(size, 1), 100);
 		Sort sort = direction.equalsIgnoreCase("desc")
 				? Sort.by(resolveProductSortProperty(sortBy)).descending()
 				: Sort.by(resolveProductSortProperty(sortBy)).ascending();
-		Pageable pageable = PageRequest.of(page, safeSize, sort);
-		return ResponseEntity.ok(service.findPage(pageable));
+		Pageable pageable = PageRequest.of(safePage, safeSize, sort);
+		return ResponseEntity.ok(service.findPage(search, pageable));
 	}
 
 	@GetMapping("/{id}")

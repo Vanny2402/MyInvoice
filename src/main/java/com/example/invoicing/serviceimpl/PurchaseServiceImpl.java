@@ -67,6 +67,7 @@ public class PurchaseServiceImpl implements PurchaseService {
 
         BigDecimal total = BigDecimal.ZERO;
         Map<Long, Product> productsToSave = new LinkedHashMap<>();
+        Map<Long, Product> productsById = loadProducts(purchase.getItems());
 
         for (PurchaseItem item : purchase.getItems()) {
 
@@ -80,8 +81,7 @@ public class PurchaseServiceImpl implements PurchaseService {
                 throw new IllegalArgumentException("Each line item must have a price");
             }
 
-            Product product = productRepository.findById(item.getProduct().getId())
-                    .orElseThrow(() -> new RuntimeException("Product not found"));
+            Product product = productsById.get(item.getProduct().getId());
 
             product.setPurchasePrice(item.getPrice().doubleValue());
             int currentStock = Objects.requireNonNullElse(product.getStock(), 0);
@@ -136,6 +136,7 @@ public class PurchaseServiceImpl implements PurchaseService {
         old.getItems().clear();
 
         BigDecimal newTotal = BigDecimal.ZERO;
+        Map<Long, Product> productsById = loadProducts(data.getItems());
 
         for (PurchaseItem newItem : data.getItems()) {
 
@@ -149,8 +150,7 @@ public class PurchaseServiceImpl implements PurchaseService {
                 throw new IllegalArgumentException("Each line item must have a price");
             }
 
-            Product p = productRepository.findById(newItem.getProduct().getId())
-                    .orElseThrow(() -> new RuntimeException("Product not found"));
+            Product p = productsById.get(newItem.getProduct().getId());
 
             p.setPurchasePrice(newItem.getPrice().doubleValue());
             int newStock = Objects.requireNonNullElse(p.getStock(), 0) + newItem.getQuantity();
@@ -256,5 +256,26 @@ public class PurchaseServiceImpl implements PurchaseService {
         return purchaseItemRepository
                 .findByPurchaseId(purchaseId, pageable)
                 .map(PurchaseMapper::toItemDTO);
+    }
+
+    private Map<Long, Product> loadProducts(List<PurchaseItem> items) {
+        List<Long> productIds = items.stream()
+                .map(item -> {
+                    if (item.getProduct() == null || item.getProduct().getId() == null) {
+                        throw new IllegalArgumentException("Each line item must reference a product id");
+                    }
+                    return item.getProduct().getId();
+                })
+                .distinct()
+                .toList();
+
+        Map<Long, Product> productsById = new LinkedHashMap<>();
+        productRepository.findAllById(productIds)
+                .forEach(product -> productsById.put(product.getId(), product));
+
+        if (productsById.size() != productIds.size()) {
+            throw new RuntimeException("Product not found");
+        }
+        return productsById;
     }
 }

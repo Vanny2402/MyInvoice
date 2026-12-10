@@ -28,11 +28,9 @@ spring:
         order_inserts: true
         order_updates: true
         default_batch_fetch_size: 16
-
   mvc:
     pathmatch:
       matching-strategy: ant-path-matcher
-
   liquibase:
     change-log: classpath:/db/changelog/db.changelog-master.yaml
     enabled: false

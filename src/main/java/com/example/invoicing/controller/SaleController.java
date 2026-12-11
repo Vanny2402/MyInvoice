@@ -49,8 +49,8 @@ public class SaleController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Sale> findById(@PathVariable Long id) {
-        return ResponseEntity.ok(service.findById(id));
+    public ResponseEntity<SaleDTO> findById(@PathVariable Long id) {
+        return ResponseEntity.ok(service.getSaleDetailsById(id));
     }
 
     @PutMapping("/{id}")

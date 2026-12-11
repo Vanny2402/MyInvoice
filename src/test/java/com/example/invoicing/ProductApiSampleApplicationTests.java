@@ -102,6 +102,7 @@ class ProductApiSampleApplicationTests {
 		sale.setCustomer(customer);
 		sale.setCreatedAt(today.atTime(12, 0));
 		sale.setPaidAmount(BigDecimal.ZERO);
+		sale.setDebt(BigDecimal.ZERO);
 
 		SaleItem item = new SaleItem();
 		item.setProduct(product);
@@ -141,6 +142,14 @@ class ProductApiSampleApplicationTests {
 						.value("Sales list test customer"))
 				.andExpect(jsonPath("$.content[0].items[0].productName")
 						.value("Sales list test product"));
+
+		mockMvc.perform(get("/api/sales/" + sale.getId())
+				.session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].product.name")
+						.value("Sales list test product"))
+				.andExpect(jsonPath("$.items[0].qty").value(1))
+				.andExpect(jsonPath("$.debt").value(0));
 	}
 
 	@Test

@@ -16,6 +16,7 @@ public interface SaleService {
     /* BASIC */
     Page<Sale> findAll(Pageable pageable);
     Sale findById(Long id);
+    SaleDTO getSaleDetailsById(Long id);
 
     Sale create(Sale sale);
     Sale update(Long id, Sale sale);

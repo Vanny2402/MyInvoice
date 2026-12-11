@@ -58,6 +58,11 @@ public class SaleServiceImpl implements SaleService {
                 .orElseThrow(() -> new RuntimeException("Sale not found"));
     }
 
+    @Override
+    public SaleDTO getSaleDetailsById(Long id) {
+        return mapToDTO(findById(id));
+    }
+
     /* =====================================================
        DATE FILTER
     ===================================================== */
@@ -312,14 +317,21 @@ public class SaleServiceImpl implements SaleService {
 
         dto.setTotalPrice(sale.getTotalPrice());
         dto.setPaidAmount(sale.getPaidAmount());
+        dto.setDebt(sale.getDebt());
         dto.setCreatedAt(sale.getCreatedAt());
         dto.setRemark(sale.getRemark());
 
         List<SaleItemDTO> items = sale.getItems()
                 .stream()
-                .map(i -> new SaleItemDTO(
-                        i.getProduct().getName()
-                ))
+                .map(i -> {
+                    String productName = i.getProduct().getName();
+                    return new SaleItemDTO(
+                            productName,
+                            new SaleDTO.ProductDTO(productName),
+                            i.getQty(),
+                            i.getPrice(),
+                            i.getLineTotal());
+                })
                 .collect(Collectors.toList());
 
         dto.setItems(items);

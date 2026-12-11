@@ -15,6 +15,7 @@ public class SaleDTO {
     private CustomerDTO customer;
     private BigDecimal totalPrice;
     private BigDecimal paidAmount;
+    private BigDecimal debt;
     private LocalDateTime createdAt;
     private String remark;
     private List<SaleItemDTO> items;
@@ -32,5 +33,16 @@ public class SaleDTO {
     @AllArgsConstructor
     public static class SaleItemDTO {
         private String productName;
+        private ProductDTO product;
+        private BigDecimal qty;
+        private BigDecimal price;
+        private BigDecimal lineTotal;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ProductDTO {
+        private String name;
     }
 }

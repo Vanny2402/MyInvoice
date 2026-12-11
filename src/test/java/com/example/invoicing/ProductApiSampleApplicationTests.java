@@ -16,7 +16,9 @@ import jakarta.servlet.http.Cookie;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -30,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 		"server.servlet.session.cookie.same-site=None",
 		"app.auth.username=test-user",
 		"app.auth.password=test-password",
-		"app.cors.allowed-origins=http://localhost:5173",
+		"app.cors.allowed-origins=http://localhost:5173,https://reactwebtest-s1rl.onrender.com",
 		"telegram.bot.token=test-token"
 })
 @AutoConfigureMockMvc
@@ -44,6 +46,18 @@ class ProductApiSampleApplicationTests {
 
 	@Test
 	void contextLoads() {
+	}
+
+	@Test
+	void corsAllowsNewRenderFrontendOrigin() throws Exception {
+		mockMvc.perform(options("/api/auth/csrf")
+				.header("Origin", "https://reactwebtest-s1rl.onrender.com")
+				.header("Access-Control-Request-Method", "GET"))
+				.andExpect(status().isOk())
+				.andExpect(header().string(
+						"Access-Control-Allow-Origin",
+						"https://reactwebtest-s1rl.onrender.com"))
+				.andExpect(header().string("Access-Control-Allow-Credentials", "true"));
 	}
 
 	@Test

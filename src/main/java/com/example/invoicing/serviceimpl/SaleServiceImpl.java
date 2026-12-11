@@ -63,7 +63,7 @@ public class SaleServiceImpl implements SaleService {
     ===================================================== */
 
     @Override
-    public Page<Sale> getSalesByDateRange(
+    public Page<SaleDTO> getSalesByDateRange(
             LocalDate startDate,
             LocalDate endDate,
             Pageable pageable) {
@@ -76,7 +76,8 @@ public class SaleServiceImpl implements SaleService {
                        .atStartOfDay(CAMBODIA_ZONE)
                        .toLocalDateTime();
 
-        return saleRepository.findByDateRange(start, end, pageable);
+        return saleRepository.findByDateRange(start, end, pageable)
+                .map(this::mapToDTO);
     }
 
     @Override
@@ -99,7 +100,12 @@ public class SaleServiceImpl implements SaleService {
         LocalDate start = today.withDayOfMonth(1);
         LocalDate end = start.plusMonths(1);
 
-        return getSalesByDateRange(start, end.minusDays(1), pageable);
+        LocalDateTime startDateTime =
+                start.atStartOfDay(CAMBODIA_ZONE).toLocalDateTime();
+        LocalDateTime endDateTime =
+                end.atStartOfDay(CAMBODIA_ZONE).toLocalDateTime();
+
+        return saleRepository.findByDateRange(startDateTime, endDateTime, pageable);
     }
 
     @Override

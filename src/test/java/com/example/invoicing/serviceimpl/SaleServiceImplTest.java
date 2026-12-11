@@ -2,11 +2,14 @@ package com.example.invoicing.serviceimpl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -14,7 +17,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
+import com.example.invoicing.dto.SaleDTO;
 import com.example.invoicing.entity.Customer;
 import com.example.invoicing.entity.Product;
 import com.example.invoicing.entity.Sale;
@@ -63,6 +71,38 @@ class SaleServiceImplTest {
         verify(productRepository).findAllById(List.of(12L));
         verify(productRepository, never()).findById(anyLong());
         assertEquals(3, product.getStock());
+    }
+
+    @Test
+    void dateRangeReturnsDtosWithSaleAndProductNames() {
+        Customer customer = new Customer();
+        customer.setId(3L);
+        customer.setName("Test customer");
+
+        Product product = Product.builder().id(12L).name("Test product").build();
+        SaleItem item = saleItem(12L);
+        item.setProduct(product);
+
+        Sale sale = new Sale();
+        sale.setId(7L);
+        sale.setCustomer(customer);
+        sale.setItems(List.of(item));
+        sale.setTotalPrice(BigDecimal.TEN);
+
+        Pageable pageable = PageRequest.of(0, 15);
+        when(saleRepository.findByDateRange(any(), any(), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(sale), pageable, 1));
+
+        Page<SaleDTO> result = service.getSalesByDateRange(
+                LocalDate.of(2026, 12, 11),
+                LocalDate.of(2026, 12, 11),
+                pageable);
+
+        assertEquals(7L, result.getContent().get(0).getId());
+        assertEquals("Test customer",
+                result.getContent().get(0).getCustomer().getName());
+        assertEquals("Test product",
+                result.getContent().get(0).getItems().get(0).getProductName());
     }
 
     private static SaleItem saleItem(Long productId) {

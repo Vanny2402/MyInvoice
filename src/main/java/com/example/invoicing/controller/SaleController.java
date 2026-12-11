@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.invoicing.dto.SaleDateRangeSummaryDTO;
+import com.example.invoicing.dto.SaleDTO;
 import com.example.invoicing.dto.SaleListDTO;
 import com.example.invoicing.entity.Sale;
 import com.example.invoicing.service.SaleService;
@@ -76,7 +77,7 @@ public class SaleController {
     }
 
     @GetMapping("/by-date")
-    public ResponseEntity<Page<Sale>> getSalesByDateRange(
+    public ResponseEntity<Page<SaleDTO>> getSalesByDateRange(
             @RequestParam String startDate,
             @RequestParam String endDate,
             @RequestParam(defaultValue = "0") int page,

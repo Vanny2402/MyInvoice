@@ -1,5 +1,12 @@
 package com.example.invoicing;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -10,6 +17,13 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.example.invoicing.entity.Customer;
+import com.example.invoicing.entity.Product;
+import com.example.invoicing.entity.Sale;
+import com.example.invoicing.entity.SaleItem;
+import com.example.invoicing.repository.CustomerRepository;
+import com.example.invoicing.repository.ProductRepository;
+import com.example.invoicing.repository.SaleRepository;
 
 import jakarta.servlet.http.Cookie;
 
@@ -44,6 +58,15 @@ class ProductApiSampleApplicationTests {
 	@Autowired
 	private ObjectMapper objectMapper;
 
+	@Autowired
+	private CustomerRepository customerRepository;
+
+	@Autowired
+	private ProductRepository productRepository;
+
+	@Autowired
+	private SaleRepository saleRepository;
+
 	@Test
 	void contextLoads() {
 	}
@@ -58,6 +81,66 @@ class ProductApiSampleApplicationTests {
 						"Access-Control-Allow-Origin",
 						"https://reactwebtest-s1rl.onrender.com"))
 				.andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+	}
+
+	@Test
+	void salesDateRangeReturnsSerializableSaleItems() throws Exception {
+		Customer customer = new Customer();
+		customer.setName("Sales list test customer");
+		customer = customerRepository.save(customer);
+
+		Product product = Product.builder()
+				.name("Sales list test product")
+				.price(10.0)
+				.purchasePrice(5.0)
+				.stock(2)
+				.build();
+		product = productRepository.save(product);
+
+		LocalDate today = LocalDate.now(ZoneId.of("Asia/Phnom_Penh"));
+		Sale sale = new Sale();
+		sale.setCustomer(customer);
+		sale.setCreatedAt(today.atTime(12, 0));
+		sale.setPaidAmount(BigDecimal.ZERO);
+
+		SaleItem item = new SaleItem();
+		item.setProduct(product);
+		item.setQty(BigDecimal.ONE);
+		item.setPrice(BigDecimal.TEN);
+		item.setLineTotal(BigDecimal.TEN);
+		item.setSale(sale);
+		sale.setItems(new ArrayList<>(List.of(item)));
+		sale.setTotalPrice(BigDecimal.TEN);
+		saleRepository.save(sale);
+
+		MvcResult csrfResult = mockMvc.perform(get("/api/auth/csrf"))
+				.andExpect(status().isOk())
+				.andReturn();
+		Cookie csrfCookie = csrfResult.getResponse().getCookie("XSRF-TOKEN");
+		String csrfToken = objectMapper.readTree(csrfResult.getResponse().getContentAsString())
+				.get("token")
+				.asText();
+
+		MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
+				.cookie(csrfCookie)
+				.header("X-XSRF-TOKEN", csrfToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"username\":\"test-user\",\"password\":\"test-password\"}"))
+				.andExpect(status().isNoContent())
+				.andReturn();
+		MockHttpSession session = (MockHttpSession) loginResult.getRequest().getSession(false);
+
+		mockMvc.perform(get("/api/sales/by-date")
+				.param("startDate", today.toString())
+				.param("endDate", today.toString())
+				.param("page", "0")
+				.param("size", "15")
+				.session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].customer.name")
+						.value("Sales list test customer"))
+				.andExpect(jsonPath("$.content[0].items[0].productName")
+						.value("Sales list test product"));
 	}
 
 	@Test

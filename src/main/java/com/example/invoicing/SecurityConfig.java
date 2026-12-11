@@ -93,13 +93,14 @@ public class SecurityConfig {
 
     @Bean
     public CsrfTokenRepository csrfTokenRepository(
-            @Value("${server.servlet.session.cookie.secure:true}") boolean secureCookie
+            @Value("${server.servlet.session.cookie.secure:true}") boolean secureCookie,
+            @Value("${server.servlet.session.cookie.same-site:lax}") String sameSiteCookie
     ) {
         CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         repository.setCookiePath("/");
         repository.setCookieCustomizer(cookie -> cookie
                 .secure(secureCookie)
-                .sameSite("Lax")
+                .sameSite(sameSiteCookie)
                 .path("/"));
         return repository;
     }

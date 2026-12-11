@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.Cookie;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -26,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 		"spring.datasource.driver-class-name=org.h2.Driver",
 		"spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
 		"spring.jpa.hibernate.ddl-auto=create-drop",
+		"server.servlet.session.cookie.same-site=None",
 		"app.auth.username=test-user",
 		"app.auth.password=test-password",
 		"app.cors.allowed-origins=http://localhost:5173",
@@ -54,6 +56,7 @@ class ProductApiSampleApplicationTests {
 		MockHttpServletResponse csrfResponse = csrfResult.getResponse();
 		Cookie csrfCookie = csrfResponse.getCookie("XSRF-TOKEN");
 		assertNotNull(csrfCookie);
+		assertEquals("None", csrfCookie.getAttribute("SameSite"));
 		String csrfToken = objectMapper.readTree(csrfResponse.getContentAsString())
 				.get("token")
 				.asText();

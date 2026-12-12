@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -81,6 +82,13 @@ class ProductApiSampleApplicationTests {
 						"Access-Control-Allow-Origin",
 						"https://reactwebtest-s1rl.onrender.com"))
 				.andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+	}
+
+	@Test
+	void spaRoutesForwardToIndexWithoutAuthentication() throws Exception {
+		mockMvc.perform(get("/customers"))
+				.andExpect(status().isOk())
+				.andExpect(forwardedUrl("/index.html"));
 	}
 
 	@Test

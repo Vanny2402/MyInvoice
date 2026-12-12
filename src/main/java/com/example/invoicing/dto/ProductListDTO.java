@@ -1,5 +1,7 @@
 package com.example.invoicing.dto;
 
+import java.math.BigDecimal;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -19,5 +21,5 @@ public class ProductListDTO {
     private String remark;
     private Double price;
     private Double purchasePrice;
-    private Integer stock;
+    private BigDecimal stock;
 }

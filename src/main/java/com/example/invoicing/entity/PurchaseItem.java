@@ -23,7 +23,8 @@ public class PurchaseItem {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private Integer quantity;
+    @Column(precision = 38, scale = 6)
+    private BigDecimal quantity;
 
     private BigDecimal price;
 

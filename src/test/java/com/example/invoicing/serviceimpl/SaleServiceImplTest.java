@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -52,7 +53,10 @@ class SaleServiceImplTest {
 
     @Test
     void createLoadsEachDistinctProductWithOneRepositoryCall() {
-        Product product = Product.builder().id(12L).stock(5).build();
+        Product product = Product.builder()
+                .id(12L)
+                .stock(new BigDecimal("0.5"))
+                .build();
         when(productRepository.findAllById(List.of(12L))).thenReturn(List.of(product));
 
         Customer customer = new Customer();
@@ -60,6 +64,8 @@ class SaleServiceImplTest {
 
         SaleItem firstItem = saleItem(12L);
         SaleItem secondItem = saleItem(12L);
+        firstItem.setQty(new BigDecimal("0.1"));
+        secondItem.setQty(new BigDecimal("0.15"));
         Sale sale = new Sale();
         sale.setCustomer(customer);
         sale.setItems(List.of(firstItem, secondItem));
@@ -70,7 +76,7 @@ class SaleServiceImplTest {
 
         verify(productRepository).findAllById(List.of(12L));
         verify(productRepository, never()).findById(anyLong());
-        assertEquals(3, product.getStock());
+        assertEquals(0, product.getStock().compareTo(new BigDecimal("0.25")));
     }
 
     @Test
@@ -103,6 +109,34 @@ class SaleServiceImplTest {
                 result.getContent().get(0).getCustomer().getName());
         assertEquals("Test product",
                 result.getContent().get(0).getItems().get(0).getProductName());
+    }
+
+    @Test
+    void deletingSaleRestoresFractionalStock() {
+        Product product = Product.builder()
+                .id(12L)
+                .stock(new BigDecimal("0.15"))
+                .build();
+        Customer customer = new Customer();
+        customer.setId(3L);
+
+        SaleItem item = saleItem(12L);
+        item.setQty(new BigDecimal("0.1"));
+        item.setProduct(product);
+        Sale sale = new Sale();
+        sale.setId(7L);
+        sale.setCustomer(customer);
+        sale.setItems(List.of(item));
+        sale.setTotalPrice(BigDecimal.ONE);
+        sale.setPaidAmount(BigDecimal.ZERO);
+
+        when(saleRepository.findById(7L)).thenReturn(Optional.of(sale));
+        when(paymentRepository.findBySale_Id(7L)).thenReturn(List.of());
+
+        service.delete(7L);
+
+        assertEquals(0, product.getStock().compareTo(new BigDecimal("0.25")));
+        verify(saleRepository).delete(sale);
     }
 
     private static SaleItem saleItem(Long productId) {

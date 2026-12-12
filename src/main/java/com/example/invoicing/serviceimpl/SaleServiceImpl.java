@@ -143,11 +143,19 @@ public class SaleServiceImpl implements SaleService {
         for (SaleItem item : sale.getItems()) {
 
             Product product = productsById.get(item.getProduct().getId());
+            BigDecimal quantity = item.getQty();
+            if (quantity == null || quantity.signum() <= 0) {
+                throw new IllegalArgumentException("Each sale item must have a positive quantity");
+            }
+            validateQuantityScale(quantity);
+            if (item.getPrice() == null) {
+                throw new IllegalArgumentException("Each sale item must have a price");
+            }
 
-            validateStock(product, item.getQty().intValue());
-            decreaseStock(product, item.getQty().intValue());
+            validateStock(product, quantity);
+            decreaseStock(product, quantity);
 
-            BigDecimal lineTotal = item.getPrice().multiply(item.getQty());
+            BigDecimal lineTotal = item.getPrice().multiply(quantity);
             item.setLineTotal(lineTotal);
             item.setProduct(product);
             item.setSale(sale);
@@ -262,27 +270,37 @@ public class SaleServiceImpl implements SaleService {
         return productsById;
     }
 
-    private void validateStock(Product product, int qty) {
-        if (product.getStock() < qty) {
+    private void validateStock(Product product, BigDecimal quantity) {
+        if (safeStock(product).compareTo(quantity) < 0) {
             throw new IllegalStateException(
                     "Insufficient stock: " + product.getName()
             );
         }
     }
 
-    private void decreaseStock(Product product, int qty) {
-        product.setStock(product.getStock() - qty);
+    private void decreaseStock(Product product, BigDecimal quantity) {
+        product.setStock(safeStock(product).subtract(quantity));
     }
 
-    private void increaseStock(Product product, int qty) {
-        product.setStock(product.getStock() + qty);
+    private void increaseStock(Product product, BigDecimal quantity) {
+        product.setStock(safeStock(product).add(quantity));
     }
 
     private void restoreStock(Sale sale) {
         if (sale.getItems() == null) return;
 
         for (SaleItem item : sale.getItems()) {
-            increaseStock(item.getProduct(), item.getQty().intValue());
+            increaseStock(item.getProduct(), safeAmount(item.getQty()));
+        }
+    }
+
+    private BigDecimal safeStock(Product product) {
+        return product.getStock() == null ? BigDecimal.ZERO : product.getStock();
+    }
+
+    private void validateQuantityScale(BigDecimal quantity) {
+        if (quantity.stripTrailingZeros().scale() > 6) {
+            throw new IllegalArgumentException("Quantity supports up to 6 decimal places");
         }
     }
 

@@ -93,7 +93,7 @@ class ProductApiSampleApplicationTests {
 				.name("Sales list test product")
 				.price(10.0)
 				.purchasePrice(5.0)
-				.stock(2)
+				.stock(new BigDecimal("2.5"))
 				.build();
 		product = productRepository.save(product);
 
@@ -106,13 +106,20 @@ class ProductApiSampleApplicationTests {
 
 		SaleItem item = new SaleItem();
 		item.setProduct(product);
-		item.setQty(BigDecimal.ONE);
+		item.setQty(new BigDecimal("0.25"));
 		item.setPrice(BigDecimal.TEN);
-		item.setLineTotal(BigDecimal.TEN);
+		item.setLineTotal(new BigDecimal("2.50"));
 		item.setSale(sale);
 		sale.setItems(new ArrayList<>(List.of(item)));
-		sale.setTotalPrice(BigDecimal.TEN);
+		sale.setTotalPrice(new BigDecimal("2.50"));
 		saleRepository.save(sale);
+		assertEquals(
+				0,
+				productRepository.findListProjectionById(product.getId())
+						.orElseThrow()
+						.getStock()
+						.compareTo(new BigDecimal("2.5")));
+		assertNotNull(productRepository.getInventorySummary());
 
 		MvcResult csrfResult = mockMvc.perform(get("/api/auth/csrf"))
 				.andExpect(status().isOk())
@@ -141,14 +148,15 @@ class ProductApiSampleApplicationTests {
 				.andExpect(jsonPath("$.content[0].customer.name")
 						.value("Sales list test customer"))
 				.andExpect(jsonPath("$.content[0].items[0].productName")
-						.value("Sales list test product"));
+						.value("Sales list test product"))
+				.andExpect(jsonPath("$.content[0].items[0].qty").value(0.25));
 
 		mockMvc.perform(get("/api/sales/" + sale.getId())
 				.session(session))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.items[0].product.name")
 						.value("Sales list test product"))
-				.andExpect(jsonPath("$.items[0].qty").value(1))
+				.andExpect(jsonPath("$.items[0].qty").value(0.25))
 				.andExpect(jsonPath("$.debt").value(0));
 	}
 

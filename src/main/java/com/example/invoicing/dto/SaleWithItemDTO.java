@@ -8,7 +8,7 @@ public class SaleWithItemDTO {
     private Long customerId;
     private String customerName;
     private String productName;
-    private int qty;
+    private BigDecimal qty;
     private BigDecimal price;
     private BigDecimal lineTotal;
     private BigDecimal totalPrice;
@@ -19,7 +19,7 @@ public class SaleWithItemDTO {
                            Long customerId,
                            String customerName,
                            String productName,
-                           int qty,
+                           BigDecimal qty,
                            BigDecimal price,
                            BigDecimal lineTotal,
                            BigDecimal totalPrice,
@@ -40,7 +40,7 @@ public class SaleWithItemDTO {
     public Long getCustomerId() { return customerId; }
     public String getCustomerName() { return customerName; }
     public String getProductName() { return productName; }
-    public int getQty() { return qty; }
+    public BigDecimal getQty() { return qty; }
     public BigDecimal getPrice() { return price; }
     public BigDecimal getLineTotal() { return lineTotal; }
     public BigDecimal getTotalPrice() { return totalPrice; }

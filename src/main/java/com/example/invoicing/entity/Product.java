@@ -1,5 +1,7 @@
 package com.example.invoicing.entity;
 
+import java.math.BigDecimal;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.Column;
@@ -40,7 +42,9 @@ public class Product {
     private String remark;
     private Double price;
     private Double purchasePrice;
-    private Integer stock = 0;
+    @Builder.Default
+    @Column(precision = 38, scale = 6)
+    private BigDecimal stock = BigDecimal.ZERO;
 
     /** Stored in DB but omitted from JSON; list/detail APIs use {@link com.example.invoicing.dto.ProductListDTO}. */
     @JsonIgnore

@@ -6,7 +6,6 @@ import java.time.ZonedDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -74,9 +73,11 @@ public class PurchaseServiceImpl implements PurchaseService {
             if (item.getProduct() == null || item.getProduct().getId() == null) {
                 throw new IllegalArgumentException("Each line item must reference a product id");
             }
-            if (item.getQuantity() == null || item.getQuantity() <= 0) {
+            BigDecimal quantity = item.getQuantity();
+            if (quantity == null || quantity.signum() <= 0) {
                 throw new IllegalArgumentException("Each line item must have a positive quantity");
             }
+            validateQuantityScale(quantity);
             if (item.getPrice() == null) {
                 throw new IllegalArgumentException("Each line item must have a price");
             }
@@ -84,13 +85,12 @@ public class PurchaseServiceImpl implements PurchaseService {
             Product product = productsById.get(item.getProduct().getId());
 
             product.setPurchasePrice(item.getPrice().doubleValue());
-            int currentStock = Objects.requireNonNullElse(product.getStock(), 0);
-            product.setStock(currentStock + item.getQuantity());
+            product.setStock(safeStock(product).add(quantity));
 
             productsToSave.put(product.getId(), product);
 
             BigDecimal lineTotal = item.getPrice()
-                    .multiply(BigDecimal.valueOf(item.getQuantity()));
+                    .multiply(quantity);
 
             item.setLineTotal(lineTotal);
             item.setPurchase(purchase);
@@ -124,8 +124,8 @@ public class PurchaseServiceImpl implements PurchaseService {
         // revert stock from old lines
         for (PurchaseItem oldItem : old.getItems()) {
             Product p = oldItem.getProduct();
-            int reverted = Objects.requireNonNullElse(p.getStock(), 0) - oldItem.getQuantity();
-            if (reverted < 0) {
+            BigDecimal reverted = safeStock(p).subtract(oldItem.getQuantity());
+            if (reverted.signum() < 0) {
                 throw new IllegalStateException(
                         "Cannot update purchase: stock for '" + p.getName() + "' would become negative.");
             }
@@ -143,9 +143,11 @@ public class PurchaseServiceImpl implements PurchaseService {
             if (newItem.getProduct() == null || newItem.getProduct().getId() == null) {
                 throw new IllegalArgumentException("Each line item must reference a product id");
             }
-            if (newItem.getQuantity() == null || newItem.getQuantity() <= 0) {
+            BigDecimal quantity = newItem.getQuantity();
+            if (quantity == null || quantity.signum() <= 0) {
                 throw new IllegalArgumentException("Each line item must have a positive quantity");
             }
+            validateQuantityScale(quantity);
             if (newItem.getPrice() == null) {
                 throw new IllegalArgumentException("Each line item must have a price");
             }
@@ -153,12 +155,11 @@ public class PurchaseServiceImpl implements PurchaseService {
             Product p = productsById.get(newItem.getProduct().getId());
 
             p.setPurchasePrice(newItem.getPrice().doubleValue());
-            int newStock = Objects.requireNonNullElse(p.getStock(), 0) + newItem.getQuantity();
-            p.setStock(newStock);
+            p.setStock(safeStock(p).add(quantity));
             productsToSave.put(p.getId(), p);
 
             BigDecimal lineTotal = newItem.getPrice()
-                    .multiply(BigDecimal.valueOf(newItem.getQuantity()));
+                    .multiply(quantity);
 
             newItem.setLineTotal(lineTotal);
             newItem.setPurchase(old);
@@ -197,8 +198,8 @@ public class PurchaseServiceImpl implements PurchaseService {
         for (PurchaseItem item : purchase.getItems()) {
             Product p = item.getProduct();
 
-            int newStock = Objects.requireNonNullElse(p.getStock(), 0) - item.getQuantity();
-            if (newStock < 0) {
+            BigDecimal newStock = safeStock(p).subtract(item.getQuantity());
+            if (newStock.signum() < 0) {
                 throw new IllegalStateException(
                         "Cannot delete purchase because product '"
                                 + p.getName() + "' would have negative stock."
@@ -277,5 +278,15 @@ public class PurchaseServiceImpl implements PurchaseService {
             throw new RuntimeException("Product not found");
         }
         return productsById;
+    }
+
+    private BigDecimal safeStock(Product product) {
+        return product.getStock() == null ? BigDecimal.ZERO : product.getStock();
+    }
+
+    private void validateQuantityScale(BigDecimal quantity) {
+        if (quantity.stripTrailingZeros().scale() > 6) {
+            throw new IllegalArgumentException("Quantity supports up to 6 decimal places");
+        }
     }
 }

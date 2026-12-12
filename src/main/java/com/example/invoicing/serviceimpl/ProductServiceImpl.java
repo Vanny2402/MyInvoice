@@ -1,5 +1,6 @@
 package com.example.invoicing.serviceimpl;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -43,11 +44,13 @@ public class ProductServiceImpl implements ProductService {
 
 	@Override
 	public Product create(Product product) {
+		validateStockScale(product.getStock());
 		return repo.save(product);
 	}
 
 	@Override
 	public Product update(Long id, Product data) {
+		validateStockScale(data.getStock());
 		Product p = repo.findById(id).orElseThrow(() -> new RuntimeException("Product not found"));
 	    p.setName(data.getName());
 	    p.setPrice(data.getPrice());
@@ -62,5 +65,11 @@ public class ProductServiceImpl implements ProductService {
 	@Override
 	public void delete(Long id) {
 		repo.deleteById(id);
+	}
+
+	private void validateStockScale(BigDecimal stock) {
+		if (stock != null && stock.stripTrailingZeros().scale() > 6) {
+			throw new IllegalArgumentException("Stock supports up to 6 decimal places");
+		}
 	}
 }

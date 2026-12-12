@@ -40,6 +40,7 @@ public class SaleItem {
     @ManyToOne
     private Product product;
 
+    @Column(precision = 38, scale = 6)
     private BigDecimal qty = BigDecimal.ZERO;
     private BigDecimal price = BigDecimal.ZERO;
 

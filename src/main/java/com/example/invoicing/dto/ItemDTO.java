@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class ItemDTO {
     private String name;
-    private Integer quantity;
+    private BigDecimal quantity;
     private BigDecimal price;
     private BigDecimal lineTotal;
 }

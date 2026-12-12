@@ -248,7 +248,22 @@ public class SaleServiceImpl implements SaleService {
 
     @Override
     public Page<CustomerSaleHistoryDTO> findSaleHistoryByCustomerId(Long customerId, Pageable pageable) {
-        Page<SaleListDTO> salesPage = saleRepository.findHistoryByCustomerId(customerId, pageable);
+        return addSaleItemNames(saleRepository.findHistoryByCustomerId(customerId, pageable));
+    }
+
+    @Override
+    public Page<CustomerSaleHistoryDTO> findSaleListByDateRange(
+            LocalDate startDate,
+            LocalDate endDate,
+            Pageable pageable) {
+        LocalDateTime start =
+                startDate.atStartOfDay(CAMBODIA_ZONE).toLocalDateTime();
+        LocalDateTime end =
+                endDate.plusDays(1).atStartOfDay(CAMBODIA_ZONE).toLocalDateTime();
+        return addSaleItemNames(saleRepository.findSaleListByDateRange(start, end, pageable));
+    }
+
+    private Page<CustomerSaleHistoryDTO> addSaleItemNames(Page<SaleListDTO> salesPage) {
         List<Long> saleIds = salesPage.getContent().stream()
                 .map(SaleListDTO::id)
                 .toList();

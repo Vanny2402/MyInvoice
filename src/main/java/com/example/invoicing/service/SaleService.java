@@ -25,6 +25,10 @@ public interface SaleService {
 
     List<SaleDTO> findSaleByCustomerId(Long customerId);
     Page<CustomerSaleHistoryDTO> findSaleHistoryByCustomerId(Long customerId, Pageable pageable);
+    Page<CustomerSaleHistoryDTO> findSaleListByDateRange(
+            LocalDate startDate,
+            LocalDate endDate,
+            Pageable pageable);
 
     /* DATE FILTER */
     Page<SaleDTO> getSalesByDateRange(

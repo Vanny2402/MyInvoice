@@ -164,6 +164,18 @@ class ProductApiSampleApplicationTests {
 						.value("Sales list test product"))
 				.andExpect(jsonPath("$.content[0].items[0].qty").value(0.25));
 
+		mockMvc.perform(get("/api/sales/by-date/list")
+				.param("startDate", today.toString())
+				.param("endDate", today.toString())
+				.param("page", "0")
+				.param("size", "15")
+				.session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].customerName")
+						.value("Sales list test customer"))
+				.andExpect(jsonPath("$.content[0].itemNames[0]")
+						.value("Sales list test product"));
+
 		mockMvc.perform(get("/api/sales/" + sale.getId())
 				.session(session))
 				.andExpect(status().isOk())
@@ -229,6 +241,19 @@ class ProductApiSampleApplicationTests {
 						.value("Customer history page test"))
 				.andExpect(jsonPath("$.content[0].itemNames[0]")
 						.value("Customer history item"));
+
+		LocalDate currentDate = LocalDate.now(ZoneId.of("Asia/Phnom_Penh"));
+		mockMvc.perform(get("/api/payments/reports/paged")
+				.param("year", String.valueOf(currentDate.getYear()))
+				.param("month", String.valueOf(currentDate.getMonthValue()))
+				.param("search", "Customer history page test")
+				.param("page", "0")
+				.param("size", "1")
+				.session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.totalElements").value(2))
+				.andExpect(jsonPath("$.totalAmount").value(3));
 	}
 
 	@Test

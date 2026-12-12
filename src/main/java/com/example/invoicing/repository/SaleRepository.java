@@ -48,6 +48,30 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
             @Param("customerId") Long customerId,
             Pageable pageable);
 
+    @Query(value = """
+            SELECT new com.example.invoicing.dto.SaleListDTO(
+                s.id,
+                c.id,
+                c.name,
+                s.totalPrice,
+                s.createdAt
+            )
+            FROM Sale s
+            JOIN s.customer c
+            WHERE s.createdAt >= :start
+              AND s.createdAt < :end
+            """,
+            countQuery = """
+                    SELECT COUNT(s)
+                    FROM Sale s
+                    WHERE s.createdAt >= :start
+                      AND s.createdAt < :end
+                    """)
+    Page<SaleListDTO> findSaleListByDateRange(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            Pageable pageable);
+
     @Query("""
             SELECT s.id AS saleId, p.name AS productName
             FROM SaleItem i

@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.example.invoicing.dto.PaymentDTO;
+import com.example.invoicing.dto.PaymentReportPageDTO;
 import com.example.invoicing.dto.PaymentReportDTO;
 import com.example.invoicing.entity.Customer;
 import com.example.invoicing.entity.Payment;
@@ -17,6 +18,8 @@ import com.example.invoicing.service.PaymentService;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -89,6 +92,27 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     public Page<PaymentDTO> findPaymentHistoryByCustomerId(Long customerId, Pageable pageable) {
         return repo.findByCustomerId(customerId, pageable).map(this::toPaymentDTO);
+    }
+
+    @Override
+    public PaymentReportPageDTO getPaymentReportPage(
+            LocalDateTime start,
+            LocalDateTime end,
+            String search,
+            boolean matchPaymentId,
+            long paymentId,
+            Pageable pageable) {
+        Page<PaymentReportDTO> page = repo.findPaymentReportsByRange(
+                start, end, search, matchPaymentId, paymentId, pageable);
+        return new PaymentReportPageDTO(
+                page.getContent(),
+                page.getNumber(),
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages(),
+                page.isFirst(),
+                page.isLast(),
+                repo.sumPaymentReportsByRange(start, end, search, matchPaymentId, paymentId));
     }
 
     private PaymentDTO toPaymentDTO(Payment payment) {

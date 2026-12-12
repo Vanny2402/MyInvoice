@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.invoicing.dto.CustomerSaleHistoryDTO;
 import com.example.invoicing.dto.SaleDateRangeSummaryDTO;
 import com.example.invoicing.dto.SaleDTO;
 import com.example.invoicing.dto.SaleListDTO;
@@ -74,6 +75,22 @@ public class SaleController {
                 service.getSalesSummaryForDateRange(
                         LocalDate.parse(startDate),
                         LocalDate.parse(endDate)));
+    }
+
+    @GetMapping("/by-date/list")
+    public ResponseEntity<Page<CustomerSaleHistoryDTO>> getSaleListByDateRange(
+            @RequestParam String startDate,
+            @RequestParam String endDate,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size) {
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 50),
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        return ResponseEntity.ok(service.findSaleListByDateRange(
+                LocalDate.parse(startDate),
+                LocalDate.parse(endDate),
+                pageable));
     }
 
     @GetMapping("/by-date")

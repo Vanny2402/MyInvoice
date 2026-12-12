@@ -1,16 +1,5 @@
 package com.example.invoicing;
 
-import java.io.IOException;
-import java.util.Arrays;
-
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.Cookie;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,16 +17,12 @@ import org.springframework.security.web.authentication.session.ChangeSessionIdAu
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
-import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
-import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration
 public class SecurityConfig {
-
-    private static final Logger logger = LoggerFactory.getLogger(SecurityConfig.class);
 
     @Bean
     public SecurityFilterChain filterChain(
@@ -67,39 +52,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/login", "/api/auth/csrf").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll()
-            )
-            .addFilterBefore(new OncePerRequestFilter() {
-                @Override
-                protected boolean shouldNotFilter(HttpServletRequest request) {
-                    return !HttpMethod.POST.matches(request.getMethod())
-                            || !"/api/auth/login".equals(request.getRequestURI());
-                }
-
-                @Override
-                protected void doFilterInternal(
-                        HttpServletRequest request,
-                        HttpServletResponse response,
-                        FilterChain filterChain
-                ) throws ServletException, IOException {
-                    Cookie[] cookies = request.getCookies();
-                    boolean csrfCookiePresent = cookies != null && Arrays.stream(cookies)
-                            .anyMatch(cookie -> "XSRF-TOKEN".equals(cookie.getName()));
-                    boolean csrfHeaderPresent = request.getHeader("X-XSRF-TOKEN") != null;
-
-                    try {
-                        filterChain.doFilter(request, response);
-                    } finally {
-                        SecurityConfig.logger.info(
-                                "Login security diagnostic: origin={}, userAgent={}, csrfCookiePresent={}, csrfHeaderPresent={}, responseStatus={}",
-                                request.getHeader("Origin"),
-                                request.getHeader("User-Agent"),
-                                csrfCookiePresent,
-                                csrfHeaderPresent,
-                                response.getStatus()
-                        );
-                    }
-                }
-            }, CsrfFilter.class);
+            );
         return http.build();
     }
 

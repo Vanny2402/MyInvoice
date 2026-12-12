@@ -16,13 +16,8 @@ public interface PurchaseItemRepository extends JpaRepository <PurchaseItem, Lon
     Page<PurchaseItem> findByPurchaseId(Long purchaseId, Pageable pageable);
 
     @Query("""
-            SELECT COALESCE(SUM(COALESCE(i.lineTotal, COALESCE(i.price, 0) * COALESCE(i.quantity, 0))), 0)
-            FROM PurchaseItem i
-            """)
-    BigDecimal sumRecordedPurchaseLineTotals();
-
-    @Query("""
             SELECT i.id AS id,
+                   i.product.id AS productId,
                    i.quantity AS quantity,
                    i.price AS price,
                    p.createdAt AS purchasedAt
@@ -34,8 +29,21 @@ public interface PurchaseItemRepository extends JpaRepository <PurchaseItem, Lon
     List<ProductPurchaseCostProjection> findProductPurchaseCosts(
             @Param("productId") Long productId);
 
+    @Query("""
+            SELECT i.id AS id,
+                   i.product.id AS productId,
+                   i.quantity AS quantity,
+                   i.price AS price,
+                   p.createdAt AS purchasedAt
+            FROM PurchaseItem i
+            JOIN i.purchase p
+            ORDER BY i.product.id ASC, p.createdAt ASC, i.id ASC
+            """)
+    List<ProductPurchaseCostProjection> findAllProductPurchaseCosts();
+
     interface ProductPurchaseCostProjection {
         Long getId();
+        Long getProductId();
         BigDecimal getQuantity();
         BigDecimal getPrice();
         ZonedDateTime getPurchasedAt();

@@ -51,4 +51,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             FROM Product p
             """)
     Double sumCurrentStockSalesEstimate();
+
+    @Query("""
+            SELECT p.id AS id, p.stock AS stock
+            FROM Product p
+            """)
+    List<ProductStockProjection> findStocksForValuation();
+
+    interface ProductStockProjection {
+        Long getId();
+        java.math.BigDecimal getStock();
+    }
 }

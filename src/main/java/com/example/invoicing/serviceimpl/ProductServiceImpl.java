@@ -1,7 +1,10 @@
 package com.example.invoicing.serviceimpl;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -35,9 +38,56 @@ public class ProductServiceImpl implements ProductService {
 
 	@Override
 	public ProductInventorySummaryDTO getInventorySummary() {
+		Map<Long, List<PurchaseItemRepository.ProductPurchaseCostProjection>> purchaseLotsByProduct =
+				new HashMap<>();
+		for (PurchaseItemRepository.ProductPurchaseCostProjection lot
+				: purchaseItemRepository.findAllProductPurchaseCosts()) {
+			purchaseLotsByProduct
+					.computeIfAbsent(lot.getProductId(), ignored -> new ArrayList<>())
+					.add(lot);
+		}
+
+		BigDecimal totalPurchaseValue = BigDecimal.ZERO;
+		int productsWithUnpricedStock = 0;
+		for (ProductRepository.ProductStockProjection product : repo.findStocksForValuation()) {
+			BigDecimal remainingStock = product.getStock() == null
+					? BigDecimal.ZERO
+					: product.getStock().max(BigDecimal.ZERO);
+			List<PurchaseItemRepository.ProductPurchaseCostProjection> purchaseLots =
+					purchaseLotsByProduct.getOrDefault(product.getId(), List.of());
+			boolean hasUnpricedStock = false;
+
+			// FIFO sales consume the oldest lots first, leaving newer lots in stock.
+			for (int index = purchaseLots.size() - 1;
+					index >= 0 && remainingStock.signum() > 0;
+					index--) {
+				PurchaseItemRepository.ProductPurchaseCostProjection lot = purchaseLots.get(index);
+				BigDecimal lotQuantity = lot.getQuantity() == null
+						? BigDecimal.ZERO
+						: lot.getQuantity().max(BigDecimal.ZERO);
+				BigDecimal valuedQuantity = remainingStock.min(lotQuantity);
+
+				if (lot.getPrice() == null && valuedQuantity.signum() > 0) {
+					hasUnpricedStock = true;
+				} else if (lot.getPrice() != null) {
+					totalPurchaseValue = totalPurchaseValue.add(valuedQuantity.multiply(lot.getPrice()));
+				}
+
+				remainingStock = remainingStock.subtract(valuedQuantity);
+			}
+
+			if (remainingStock.signum() > 0) {
+				hasUnpricedStock = true;
+			}
+			if (hasUnpricedStock) {
+				productsWithUnpricedStock++;
+			}
+		}
+
 		return new ProductInventorySummaryDTO(
-				purchaseItemRepository.sumRecordedPurchaseLineTotals().doubleValue(),
-				repo.sumCurrentStockSalesEstimate());
+				totalPurchaseValue.doubleValue(),
+				repo.sumCurrentStockSalesEstimate(),
+				productsWithUnpricedStock);
 	}
 
 	@Override

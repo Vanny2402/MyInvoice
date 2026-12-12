@@ -28,7 +28,6 @@ import com.example.invoicing.entity.SaleItem;
 import com.example.invoicing.repository.CustomerRepository;
 import com.example.invoicing.repository.PaymentRepository;
 import com.example.invoicing.repository.ProductRepository;
-import com.example.invoicing.repository.PurchaseItemRepository;
 import com.example.invoicing.repository.PurchaseRepository;
 import com.example.invoicing.repository.SaleRepository;
 
@@ -74,9 +73,6 @@ class ProductApiSampleApplicationTests {
 
 	@Autowired
 	private PurchaseRepository purchaseRepository;
-
-	@Autowired
-	private PurchaseItemRepository purchaseItemRepository;
 
 	@Autowired
 	private PaymentRepository paymentRepository;
@@ -347,28 +343,45 @@ class ProductApiSampleApplicationTests {
 	}
 
 	@Test
-	void productSummaryUsesPurchaseRecordsAndCurrentSaleEstimate() throws Exception {
-		double purchaseTotalBefore =
-				purchaseItemRepository.sumRecordedPurchaseLineTotals().doubleValue();
+	void productSummaryValuesRemainingStockByFifoAndCurrentSalePrice() throws Exception {
+		MockHttpSession session = authenticatedSession();
+		MvcResult beforeResult = mockMvc.perform(get("/api/products/summary")
+				.session(session))
+				.andExpect(status().isOk())
+				.andReturn();
+		var before = objectMapper.readTree(beforeResult.getResponse().getContentAsString());
+		double purchaseValueBefore = before.get("totalPurchaseValue").asDouble();
 		double saleEstimateBefore = productRepository.sumCurrentStockSalesEstimate();
 
+		Customer customer = new Customer();
+		customer.setName("Inventory valuation test customer");
+		customer = customerRepository.save(customer);
 		Product product = Product.builder()
 				.name("Inventory summary test item")
-				.price(10.0)
-				.purchasePrice(4.0)
-				.stock(new BigDecimal("2"))
+				.price(2.0)
+				.purchasePrice(1.5)
+				.stock(new BigDecimal("10"))
 				.build();
 		product = productRepository.save(product);
-		savePurchase(product, ZonedDateTime.now(ZoneId.of("Asia/Phnom_Penh")),
-				new BigDecimal("2"), new BigDecimal("7"));
+		ZoneId zone = ZoneId.of("Asia/Phnom_Penh");
+		savePurchase(product, ZonedDateTime.of(
+				LocalDateTime.of(2025, 1, 1, 9, 0), zone),
+				new BigDecimal("10"), BigDecimal.ONE);
+		savePurchase(product, ZonedDateTime.of(
+				LocalDateTime.of(2025, 1, 2, 9, 0), zone),
+				new BigDecimal("2"), new BigDecimal("1.5"));
+		saveSale(customer, product, LocalDateTime.of(2025, 1, 3, 9, 0),
+				new BigDecimal("2"), new BigDecimal("2"));
 
 		MvcResult result = mockMvc.perform(get("/api/products/summary")
-				.session(authenticatedSession()))
+				.session(session))
 				.andExpect(status().isOk())
 				.andReturn();
 		var summary = objectMapper.readTree(result.getResponse().getContentAsString());
-		assertEquals(purchaseTotalBefore + 14, summary.get("totalPurchaseValue").asDouble(), 0.0001);
+		assertEquals(purchaseValueBefore + 11, summary.get("totalPurchaseValue").asDouble(), 0.0001);
 		assertEquals(saleEstimateBefore + 20, summary.get("totalSalesValue").asDouble(), 0.0001);
+		assertEquals(before.get("productsWithUnpricedStock").asInt(),
+				summary.get("productsWithUnpricedStock").asInt());
 	}
 
 	private void savePurchase(

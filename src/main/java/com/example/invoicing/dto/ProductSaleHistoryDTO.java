@@ -10,6 +10,7 @@ public record ProductSaleHistoryDTO(
         LocalDateTime saleDate,
         String customerName,
         BigDecimal quantity,
-        BigDecimal price
+        BigDecimal price,
+        BigDecimal priceIn
 ) {
 }

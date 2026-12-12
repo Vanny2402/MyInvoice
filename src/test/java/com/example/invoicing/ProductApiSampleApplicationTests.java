@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,11 +21,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.example.invoicing.entity.Customer;
 import com.example.invoicing.entity.Payment;
 import com.example.invoicing.entity.Product;
+import com.example.invoicing.entity.Purchase;
+import com.example.invoicing.entity.PurchaseItem;
 import com.example.invoicing.entity.Sale;
 import com.example.invoicing.entity.SaleItem;
 import com.example.invoicing.repository.CustomerRepository;
 import com.example.invoicing.repository.PaymentRepository;
 import com.example.invoicing.repository.ProductRepository;
+import com.example.invoicing.repository.PurchaseItemRepository;
+import com.example.invoicing.repository.PurchaseRepository;
 import com.example.invoicing.repository.SaleRepository;
 
 import jakarta.servlet.http.Cookie;
@@ -66,6 +71,12 @@ class ProductApiSampleApplicationTests {
 
 	@Autowired
 	private ProductRepository productRepository;
+
+	@Autowired
+	private PurchaseRepository purchaseRepository;
+
+	@Autowired
+	private PurchaseItemRepository purchaseItemRepository;
 
 	@Autowired
 	private PaymentRepository paymentRepository;
@@ -132,7 +143,7 @@ class ProductApiSampleApplicationTests {
 						.orElseThrow()
 						.getStock()
 						.compareTo(new BigDecimal("2.5")));
-		assertNotNull(productRepository.getInventorySummary());
+		assertNotNull(productRepository.sumCurrentStockSalesEstimate());
 
 		MvcResult csrfResult = mockMvc.perform(get("/api/auth/csrf"))
 				.andExpect(status().isOk())
@@ -272,7 +283,7 @@ class ProductApiSampleApplicationTests {
 
 		Sale sale = new Sale();
 		sale.setCustomer(customer);
-		sale.setCreatedAt(LocalDateTime.now());
+		sale.setCreatedAt(LocalDateTime.of(2020, 1, 1, 12, 0));
 		SaleItem item = new SaleItem();
 		item.setProduct(product);
 		item.setQty(new BigDecimal("1.5"));
@@ -297,6 +308,109 @@ class ProductApiSampleApplicationTests {
 				.andExpect(jsonPath("$.content[0].quantity").value(1.5))
 				.andExpect(jsonPath("$.content[0].price").value(2.75))
 				.andExpect(jsonPath("$.content[0].saleDate").isNotEmpty());
+	}
+
+	@Test
+	void productHistoryUsesFifoPurchaseCostPerSaleItem() throws Exception {
+		Customer customer = new Customer();
+		customer.setName("FIFO history test customer");
+		customer = customerRepository.save(customer);
+
+		Product product = Product.builder()
+				.name("FIFO history test item")
+				.price(10.0)
+				.purchasePrice(8.0)
+				.stock(new BigDecimal("2"))
+				.build();
+		product = productRepository.save(product);
+
+		ZoneId zone = ZoneId.of("Asia/Phnom_Penh");
+		savePurchase(product, ZonedDateTime.of(
+				LocalDateTime.of(2025, 1, 1, 9, 0), zone),
+				new BigDecimal("2"), new BigDecimal("5"));
+		saveSale(customer, product, LocalDateTime.of(2025, 1, 2, 9, 0),
+				BigDecimal.ONE, BigDecimal.TEN);
+		savePurchase(product, ZonedDateTime.of(
+				LocalDateTime.of(2025, 1, 3, 9, 0), zone),
+				new BigDecimal("3"), new BigDecimal("8"));
+		saveSale(customer, product, LocalDateTime.of(2025, 1, 4, 9, 0),
+				new BigDecimal("2"), BigDecimal.TEN);
+
+		mockMvc.perform(get("/api/sales/products/" + product.getId() + "/history")
+				.param("page", "0")
+				.param("size", "10")
+				.session(authenticatedSession()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(2))
+				.andExpect(jsonPath("$.content[0].priceIn").value(6.5))
+				.andExpect(jsonPath("$.content[1].priceIn").value(5));
+	}
+
+	@Test
+	void productSummaryUsesPurchaseRecordsAndCurrentSaleEstimate() throws Exception {
+		double purchaseTotalBefore =
+				purchaseItemRepository.sumRecordedPurchaseLineTotals().doubleValue();
+		double saleEstimateBefore = productRepository.sumCurrentStockSalesEstimate();
+
+		Product product = Product.builder()
+				.name("Inventory summary test item")
+				.price(10.0)
+				.purchasePrice(4.0)
+				.stock(new BigDecimal("2"))
+				.build();
+		product = productRepository.save(product);
+		savePurchase(product, ZonedDateTime.now(ZoneId.of("Asia/Phnom_Penh")),
+				new BigDecimal("2"), new BigDecimal("7"));
+
+		MvcResult result = mockMvc.perform(get("/api/products/summary")
+				.session(authenticatedSession()))
+				.andExpect(status().isOk())
+				.andReturn();
+		var summary = objectMapper.readTree(result.getResponse().getContentAsString());
+		assertEquals(purchaseTotalBefore + 14, summary.get("totalPurchaseValue").asDouble(), 0.0001);
+		assertEquals(saleEstimateBefore + 20, summary.get("totalSalesValue").asDouble(), 0.0001);
+	}
+
+	private void savePurchase(
+			Product product,
+			ZonedDateTime createdAt,
+			BigDecimal quantity,
+			BigDecimal price) {
+		Purchase purchase = Purchase.builder()
+				.supplier("History test supplier")
+				.createdAt(createdAt)
+				.totalPrice(quantity.multiply(price))
+				.items(new ArrayList<>())
+				.build();
+		PurchaseItem item = new PurchaseItem();
+		item.setProduct(product);
+		item.setQuantity(quantity);
+		item.setPrice(price);
+		item.setLineTotal(quantity.multiply(price));
+		item.setPurchase(purchase);
+		purchase.getItems().add(item);
+		purchaseRepository.save(purchase);
+	}
+
+	private void saveSale(
+			Customer customer,
+			Product product,
+			LocalDateTime createdAt,
+			BigDecimal quantity,
+			BigDecimal price) {
+		Sale sale = new Sale();
+		sale.setCustomer(customer);
+		sale.setCreatedAt(createdAt);
+		sale.setPaidAmount(BigDecimal.ZERO);
+		SaleItem item = new SaleItem();
+		item.setProduct(product);
+		item.setQty(quantity);
+		item.setPrice(price);
+		item.setLineTotal(quantity.multiply(price));
+		item.setSale(sale);
+		sale.setItems(new ArrayList<>(List.of(item)));
+		sale.setTotalPrice(quantity.multiply(price));
+		saleRepository.save(sale);
 	}
 
 	@Test

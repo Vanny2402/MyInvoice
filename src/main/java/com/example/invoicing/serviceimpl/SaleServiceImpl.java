@@ -1,10 +1,15 @@
 package com.example.invoicing.serviceimpl;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +31,7 @@ import com.example.invoicing.entity.Sale;
 import com.example.invoicing.entity.SaleItem;
 import com.example.invoicing.repository.PaymentRepository;
 import com.example.invoicing.repository.ProductRepository;
+import com.example.invoicing.repository.PurchaseItemRepository;
 import com.example.invoicing.repository.SaleRepository;
 import com.example.invoicing.service.CustomerService;
 import com.example.invoicing.service.SaleService;
@@ -40,6 +46,7 @@ public class SaleServiceImpl implements SaleService {
 
     private final SaleRepository saleRepository;
     private final ProductRepository productRepository;
+    private final PurchaseItemRepository purchaseItemRepository;
     private final PaymentRepository paymentRepository;
     private final CustomerService customerService;
 
@@ -256,7 +263,106 @@ public class SaleServiceImpl implements SaleService {
     public Page<ProductSaleHistoryDTO> findProductSaleHistoryByProductId(
             Long productId,
             Pageable pageable) {
-        return saleRepository.findProductSaleHistory(productId, pageable);
+        Page<SaleRepository.ProductSaleHistoryProjection> history =
+                saleRepository.findProductSaleHistory(productId, pageable);
+        Map<Long, BigDecimal> priceInBySaleItemId = calculateFifoPriceIn(productId);
+
+        return history.map(item -> new ProductSaleHistoryDTO(
+                item.getId(),
+                item.getSaleId(),
+                item.getProductName(),
+                item.getSaleDate(),
+                item.getCustomerName(),
+                item.getQuantity(),
+                item.getPrice(),
+                priceInBySaleItemId.get(item.getId())));
+    }
+
+    private Map<Long, BigDecimal> calculateFifoPriceIn(Long productId) {
+        List<SaleRepository.ProductSaleHistoryProjection> sales =
+                saleRepository.findProductSalesForCosting(productId);
+        List<PurchaseItemRepository.ProductPurchaseCostProjection> purchases =
+                purchaseItemRepository.findProductPurchaseCosts(productId);
+        BigDecimal totalPurchased = purchases.stream()
+                .map(item -> safeAmount(item.getQuantity()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalSold = sales.stream()
+                .map(item -> safeAmount(item.getQuantity()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal currentStock = productRepository.findListProjectionById(productId)
+                .orElseThrow(() -> new IllegalArgumentException("Product not found"))
+                .getStock();
+        BigDecimal openingStock = safeAmount(currentStock)
+                .subtract(totalPurchased)
+                .add(totalSold)
+                .max(BigDecimal.ZERO);
+
+        Deque<CostLot> fifoLots = new ArrayDeque<>();
+        if (openingStock.signum() > 0) {
+            fifoLots.addLast(new CostLot(openingStock, null));
+        }
+
+        List<InventoryCostEvent> events = new ArrayList<>();
+        for (var item : purchases) {
+            BigDecimal quantity = safeAmount(item.getQuantity());
+            if (quantity.signum() > 0) {
+                events.add(new InventoryCostEvent(
+                        item.getPurchasedAt().toInstant(),
+                        true,
+                        item.getId(),
+                        null,
+                        quantity,
+                        item.getPrice()));
+            }
+        }
+        for (var item : sales) {
+            BigDecimal quantity = safeAmount(item.getQuantity());
+            if (quantity.signum() > 0) {
+                events.add(new InventoryCostEvent(
+                        item.getSaleDate().atZone(CAMBODIA_ZONE).toInstant(),
+                        false,
+                        item.getId(),
+                        item.getId(),
+                        quantity,
+                        null));
+            }
+        }
+        events.sort(Comparator
+                .comparing(InventoryCostEvent::occurredAt)
+                .thenComparingInt(event -> event.purchase() ? 0 : 1)
+                .thenComparing(InventoryCostEvent::itemId));
+
+        Map<Long, BigDecimal> priceInBySaleItemId = new LinkedHashMap<>();
+        for (InventoryCostEvent event : events) {
+            if (event.purchase()) {
+                fifoLots.addLast(new CostLot(event.quantity(), event.unitCost()));
+                continue;
+            }
+
+            BigDecimal remaining = event.quantity();
+            BigDecimal totalCost = BigDecimal.ZERO;
+            boolean hasUnknownCost = false;
+            while (remaining.signum() > 0 && !fifoLots.isEmpty()) {
+                CostLot lot = fifoLots.peekFirst();
+                BigDecimal consumed = remaining.min(lot.remainingQuantity());
+                if (lot.unitCost() == null) {
+                    hasUnknownCost = true;
+                } else {
+                    totalCost = totalCost.add(consumed.multiply(lot.unitCost()));
+                }
+                remaining = remaining.subtract(consumed);
+                lot.consume(consumed);
+                if (lot.remainingQuantity().signum() == 0) {
+                    fifoLots.removeFirst();
+                }
+            }
+
+            BigDecimal priceIn = hasUnknownCost || remaining.signum() > 0
+                    ? null
+                    : totalCost.divide(event.quantity(), 6, RoundingMode.HALF_UP);
+            priceInBySaleItemId.put(event.saleItemId(), priceIn);
+        }
+        return priceInBySaleItemId;
     }
 
     @Override
@@ -356,6 +462,37 @@ public class SaleServiceImpl implements SaleService {
 
     private BigDecimal safeAmount(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private record InventoryCostEvent(
+            Instant occurredAt,
+            boolean purchase,
+            Long itemId,
+            Long saleItemId,
+            BigDecimal quantity,
+            BigDecimal unitCost) {
+    }
+
+    private static final class CostLot {
+        private BigDecimal remainingQuantity;
+        private final BigDecimal unitCost;
+
+        private CostLot(BigDecimal remainingQuantity, BigDecimal unitCost) {
+            this.remainingQuantity = remainingQuantity;
+            this.unitCost = unitCost;
+        }
+
+        private BigDecimal remainingQuantity() {
+            return remainingQuantity;
+        }
+
+        private BigDecimal unitCost() {
+            return unitCost;
+        }
+
+        private void consume(BigDecimal quantity) {
+            remainingQuantity = remainingQuantity.subtract(quantity);
+        }
     }
 
     private void createPaymentIfNeeded(Sale sale, BigDecimal paid) {

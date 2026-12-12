@@ -10,7 +10,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.example.invoicing.dto.ProductListDTO;
-import com.example.invoicing.dto.ProductInventorySummaryDTO;
 import com.example.invoicing.entity.Product;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
@@ -48,11 +47,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Page<ProductListDTO> pageAllListProjection(@Param("search") String search, Pageable pageable);
 
     @Query("""
-            SELECT new com.example.invoicing.dto.ProductInventorySummaryDTO(
-                COALESCE(SUM(p.purchasePrice * p.stock), 0.0),
-                COALESCE(SUM(p.price * p.stock), 0.0)
-            )
+            SELECT COALESCE(SUM(COALESCE(p.price, 0.0) * COALESCE(p.stock, 0)), 0.0)
             FROM Product p
             """)
-    ProductInventorySummaryDTO getInventorySummary();
+    Double sumCurrentStockSalesEstimate();
 }

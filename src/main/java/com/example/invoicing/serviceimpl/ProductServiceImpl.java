@@ -11,6 +11,7 @@ import com.example.invoicing.dto.ProductListDTO;
 import com.example.invoicing.dto.ProductInventorySummaryDTO;
 import com.example.invoicing.entity.Product;
 import com.example.invoicing.repository.ProductRepository;
+import com.example.invoicing.repository.PurchaseItemRepository;
 import com.example.invoicing.service.ProductService;
 
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 public class ProductServiceImpl implements ProductService {
 
 	private final ProductRepository repo;
+	private final PurchaseItemRepository purchaseItemRepository;
 
 	@Override
 	public List<ProductListDTO> findAll() {
@@ -33,7 +35,9 @@ public class ProductServiceImpl implements ProductService {
 
 	@Override
 	public ProductInventorySummaryDTO getInventorySummary() {
-		return repo.getInventorySummary();
+		return new ProductInventorySummaryDTO(
+				purchaseItemRepository.sumRecordedPurchaseLineTotals().doubleValue(),
+				repo.sumCurrentStockSalesEstimate());
 	}
 
 	@Override

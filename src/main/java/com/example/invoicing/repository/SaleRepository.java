@@ -13,7 +13,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.example.invoicing.dto.SaleListDTO;
-import com.example.invoicing.dto.ProductSaleHistoryDTO;
 import com.example.invoicing.dto.TelegramSaleReportDTO;
 import com.example.invoicing.dto.SaleTelegramDTO;
 import com.example.invoicing.entity.Sale;
@@ -21,15 +20,13 @@ import com.example.invoicing.entity.Sale;
 public interface SaleRepository extends JpaRepository<Sale, Long> {
 
     @Query(value = """
-            SELECT new com.example.invoicing.dto.ProductSaleHistoryDTO(
-                i.id,
-                s.id,
-                p.name,
-                s.createdAt,
-                c.name,
-                i.qty,
-                i.price
-            )
+            SELECT i.id AS id,
+                   s.id AS saleId,
+                   p.name AS productName,
+                   s.createdAt AS saleDate,
+                   c.name AS customerName,
+                   i.qty AS quantity,
+                   i.price AS price
             FROM SaleItem i
             JOIN i.sale s
             JOIN s.customer c
@@ -42,9 +39,37 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
                     FROM SaleItem i
                     WHERE i.product.id = :productId
                     """)
-    Page<ProductSaleHistoryDTO> findProductSaleHistory(
+    Page<ProductSaleHistoryProjection> findProductSaleHistory(
             @Param("productId") Long productId,
             Pageable pageable);
+
+    @Query("""
+            SELECT i.id AS id,
+                   s.id AS saleId,
+                   p.name AS productName,
+                   s.createdAt AS saleDate,
+                   c.name AS customerName,
+                   i.qty AS quantity,
+                   i.price AS price
+            FROM SaleItem i
+            JOIN i.sale s
+            JOIN s.customer c
+            JOIN i.product p
+            WHERE p.id = :productId
+            ORDER BY s.createdAt ASC, i.id ASC
+            """)
+    List<ProductSaleHistoryProjection> findProductSalesForCosting(
+            @Param("productId") Long productId);
+
+    interface ProductSaleHistoryProjection {
+        Long getId();
+        Long getSaleId();
+        String getProductName();
+        LocalDateTime getSaleDate();
+        String getCustomerName();
+        BigDecimal getQuantity();
+        BigDecimal getPrice();
+    }
 
     @EntityGraph(attributePaths = { "customer", "items", "items.product" })
     @Query("""

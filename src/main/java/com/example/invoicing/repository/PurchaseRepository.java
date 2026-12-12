@@ -1,12 +1,12 @@
 package com.example.invoicing.repository;
 
-import com.example.invoicing.entity.Purchase;
-import org.springframework.data.jpa.repository.*;
-import org.springframework.data.repository.query.Param;
-
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
+
+import com.example.invoicing.entity.Purchase;
+import org.springframework.data.jpa.repository.*;
+import org.springframework.data.repository.query.Param;
 
 public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
 

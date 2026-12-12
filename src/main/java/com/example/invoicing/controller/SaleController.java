@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.invoicing.dto.CustomerSaleHistoryDTO;
+import com.example.invoicing.dto.ProductSaleHistoryDTO;
 import com.example.invoicing.dto.SaleDateRangeSummaryDTO;
 import com.example.invoicing.dto.SaleDTO;
 import com.example.invoicing.dto.SaleListDTO;
@@ -52,6 +53,17 @@ public class SaleController {
     @GetMapping("/{id}")
     public ResponseEntity<SaleDTO> findById(@PathVariable Long id) {
         return ResponseEntity.ok(service.getSaleDetailsById(id));
+    }
+
+    @GetMapping("/products/{productId}/history")
+    public ResponseEntity<Page<ProductSaleHistoryDTO>> findProductHistory(
+            @PathVariable Long productId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 50));
+        return ResponseEntity.ok(service.findProductSaleHistoryByProductId(productId, pageable));
     }
 
     @PutMapping("/{id}")

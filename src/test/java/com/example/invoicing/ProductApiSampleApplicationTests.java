@@ -257,6 +257,49 @@ class ProductApiSampleApplicationTests {
 	}
 
 	@Test
+	void productHistoryReturnsPaginatedSaleItemDetails() throws Exception {
+		Customer customer = new Customer();
+		customer.setName("Product history test customer");
+		customer = customerRepository.save(customer);
+
+		Product product = Product.builder()
+				.name("Product history test item")
+				.price(3.0)
+				.purchasePrice(1.0)
+				.stock(BigDecimal.TEN)
+				.build();
+		product = productRepository.save(product);
+
+		Sale sale = new Sale();
+		sale.setCustomer(customer);
+		sale.setCreatedAt(LocalDateTime.now());
+		SaleItem item = new SaleItem();
+		item.setProduct(product);
+		item.setQty(new BigDecimal("1.5"));
+		item.setPrice(new BigDecimal("2.75"));
+		item.setSale(sale);
+		sale.setItems(List.of(item));
+		saleRepository.save(sale);
+
+		MockHttpSession session = authenticatedSession();
+
+		mockMvc.perform(get("/api/sales/products/" + product.getId() + "/history")
+				.param("page", "0")
+				.param("size", "1")
+				.session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.content[0].productName")
+						.value("Product history test item"))
+				.andExpect(jsonPath("$.content[0].customerName")
+						.value("Product history test customer"))
+				.andExpect(jsonPath("$.content[0].quantity").value(1.5))
+				.andExpect(jsonPath("$.content[0].price").value(2.75))
+				.andExpect(jsonPath("$.content[0].saleDate").isNotEmpty());
+	}
+
+	@Test
 	void loginCreatesSessionAndLogoutInvalidatesIt() throws Exception {
 		MvcResult csrfResult = mockMvc.perform(get("/api/auth/csrf"))
 				.andExpect(status().isOk())

@@ -13,11 +13,38 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.example.invoicing.dto.SaleListDTO;
+import com.example.invoicing.dto.ProductSaleHistoryDTO;
 import com.example.invoicing.dto.TelegramSaleReportDTO;
 import com.example.invoicing.dto.SaleTelegramDTO;
 import com.example.invoicing.entity.Sale;
 
 public interface SaleRepository extends JpaRepository<Sale, Long> {
+
+    @Query(value = """
+            SELECT new com.example.invoicing.dto.ProductSaleHistoryDTO(
+                i.id,
+                s.id,
+                p.name,
+                s.createdAt,
+                c.name,
+                i.qty,
+                i.price
+            )
+            FROM SaleItem i
+            JOIN i.sale s
+            JOIN s.customer c
+            JOIN i.product p
+            WHERE p.id = :productId
+            ORDER BY s.createdAt DESC, i.id DESC
+            """,
+            countQuery = """
+                    SELECT COUNT(i)
+                    FROM SaleItem i
+                    WHERE i.product.id = :productId
+                    """)
+    Page<ProductSaleHistoryDTO> findProductSaleHistory(
+            @Param("productId") Long productId,
+            Pageable pageable);
 
     @EntityGraph(attributePaths = { "customer", "items", "items.product" })
     @Query("""

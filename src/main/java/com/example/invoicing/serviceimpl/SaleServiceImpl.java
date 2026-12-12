@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.example.invoicing.dto.CustomerSaleHistoryDTO;
+import com.example.invoicing.dto.ProductSaleHistoryDTO;
 import com.example.invoicing.dto.SaleDTO;
 import com.example.invoicing.dto.SaleDTO.SaleItemDTO;
 import com.example.invoicing.dto.SaleDateRangeSummaryDTO;
@@ -249,6 +250,13 @@ public class SaleServiceImpl implements SaleService {
     @Override
     public Page<CustomerSaleHistoryDTO> findSaleHistoryByCustomerId(Long customerId, Pageable pageable) {
         return addSaleItemNames(saleRepository.findHistoryByCustomerId(customerId, pageable));
+    }
+
+    @Override
+    public Page<ProductSaleHistoryDTO> findProductSaleHistoryByProductId(
+            Long productId,
+            Pageable pageable) {
+        return saleRepository.findProductSaleHistory(productId, pageable);
     }
 
     @Override

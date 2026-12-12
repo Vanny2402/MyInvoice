@@ -1,8 +1,8 @@
 package com.example.invoicing.controller;
 
 import com.example.invoicing.dto.PaymentDTO;
+import com.example.invoicing.dto.CustomerSaleHistoryDTO;
 import com.example.invoicing.dto.SaleDTO;
-import com.example.invoicing.dto.SaleListDTO;
 import com.example.invoicing.entity.Customer;
 import com.example.invoicing.entity.Payment;
 import com.example.invoicing.entity.Sale;
@@ -84,7 +84,7 @@ public class CustomerController {
     }
 
     @GetMapping("/{id}/sales/history")
-    public ResponseEntity<Page<SaleListDTO>> findSaleHistoryByCustomer(
+    public ResponseEntity<Page<CustomerSaleHistoryDTO>> findSaleHistoryByCustomer(
             @PathVariable Long id,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {

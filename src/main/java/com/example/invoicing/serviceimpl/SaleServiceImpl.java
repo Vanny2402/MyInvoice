@@ -14,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import com.example.invoicing.dto.CustomerSaleHistoryDTO;
 import com.example.invoicing.dto.SaleDTO;
 import com.example.invoicing.dto.SaleDTO.SaleItemDTO;
 import com.example.invoicing.dto.SaleDateRangeSummaryDTO;
@@ -246,8 +247,29 @@ public class SaleServiceImpl implements SaleService {
     }
 
     @Override
-    public Page<SaleListDTO> findSaleHistoryByCustomerId(Long customerId, Pageable pageable) {
-        return saleRepository.findHistoryByCustomerId(customerId, pageable);
+    public Page<CustomerSaleHistoryDTO> findSaleHistoryByCustomerId(Long customerId, Pageable pageable) {
+        Page<SaleListDTO> salesPage = saleRepository.findHistoryByCustomerId(customerId, pageable);
+        List<Long> saleIds = salesPage.getContent().stream()
+                .map(SaleListDTO::id)
+                .toList();
+
+        Map<Long, List<String>> itemNamesBySaleId = new LinkedHashMap<>();
+        if (!saleIds.isEmpty()) {
+            for (SaleRepository.SaleItemNameProjection item
+                    : saleRepository.findItemNamesBySaleIds(saleIds)) {
+                itemNamesBySaleId.computeIfAbsent(item.getSaleId(), ignored -> new ArrayList<>())
+                        .add(item.getProductName());
+            }
+        }
+
+        return salesPage.map(sale -> new CustomerSaleHistoryDTO(
+                sale.id(),
+                sale.customerId(),
+                sale.customerName(),
+                sale.totalPrice(),
+                sale.createdAt(),
+                itemNamesBySaleId.getOrDefault(sale.id(), List.of())
+        ));
     }
 
     /* =====================================================

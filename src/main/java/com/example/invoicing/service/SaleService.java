@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import com.example.invoicing.dto.CustomerSaleHistoryDTO;
 import com.example.invoicing.dto.SaleDTO;
 import com.example.invoicing.dto.SaleDateRangeSummaryDTO;
 import com.example.invoicing.dto.SaleListDTO;
@@ -23,7 +24,7 @@ public interface SaleService {
     void delete(Long id);
 
     List<SaleDTO> findSaleByCustomerId(Long customerId);
-    Page<SaleListDTO> findSaleHistoryByCustomerId(Long customerId, Pageable pageable);
+    Page<CustomerSaleHistoryDTO> findSaleHistoryByCustomerId(Long customerId, Pageable pageable);
 
     /* DATE FILTER */
     Page<SaleDTO> getSalesByDateRange(

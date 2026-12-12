@@ -179,6 +179,14 @@ class ProductApiSampleApplicationTests {
 		customer.setName("Customer history page test");
 		customer = customerRepository.save(customer);
 
+		Product product = Product.builder()
+				.name("Customer history item")
+				.price(1.0)
+				.purchasePrice(0.5)
+				.stock(BigDecimal.ONE)
+				.build();
+		product = productRepository.save(product);
+
 		for (int index = 0; index < 2; index++) {
 			Payment payment = new Payment();
 			payment.setCustomer(customer);
@@ -189,6 +197,13 @@ class ProductApiSampleApplicationTests {
 			Sale sale = new Sale();
 			sale.setCustomer(customer);
 			sale.setCreatedAt(LocalDateTime.now().plusMinutes(index));
+			SaleItem item = new SaleItem();
+			item.setProduct(product);
+			item.setQty(BigDecimal.ONE);
+			item.setPrice(BigDecimal.ONE);
+			item.setLineTotal(BigDecimal.ONE);
+			item.setSale(sale);
+			sale.setItems(List.of(item));
 			saleRepository.save(sale);
 		}
 
@@ -211,7 +226,9 @@ class ProductApiSampleApplicationTests {
 				.andExpect(jsonPath("$.content.length()").value(1))
 				.andExpect(jsonPath("$.totalElements").value(2))
 				.andExpect(jsonPath("$.content[0].customerName")
-						.value("Customer history page test"));
+						.value("Customer history page test"))
+				.andExpect(jsonPath("$.content[0].itemNames[0]")
+						.value("Customer history item"));
 	}
 
 	@Test

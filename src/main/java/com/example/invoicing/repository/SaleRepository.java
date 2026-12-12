@@ -49,6 +49,21 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
             Pageable pageable);
 
     @Query("""
+            SELECT s.id AS saleId, p.name AS productName
+            FROM SaleItem i
+            JOIN i.sale s
+            JOIN i.product p
+            WHERE s.id IN :saleIds
+            ORDER BY s.id, i.id
+            """)
+    List<SaleItemNameProjection> findItemNamesBySaleIds(@Param("saleIds") List<Long> saleIds);
+
+    interface SaleItemNameProjection {
+        Long getSaleId();
+        String getProductName();
+    }
+
+    @Query("""
             SELECT COALESCE(SUM(s.totalPrice), 0)
             FROM Sale s
             WHERE s.createdAt >= :start

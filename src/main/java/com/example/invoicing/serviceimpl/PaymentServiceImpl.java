@@ -3,6 +3,8 @@ package com.example.invoicing.serviceimpl;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.example.invoicing.dto.PaymentDTO;
@@ -81,20 +83,26 @@ public class PaymentServiceImpl implements PaymentService {
     public List<PaymentDTO> findByCustomerId(Long customerId) {
         List<Payment> payments = repo.findByCustomerId(customerId);
 
-        return payments.stream().map(payment -> {
-            PaymentDTO dto = new PaymentDTO();
-            dto.setId(payment.getId());
+        return payments.stream().map(this::toPaymentDTO).collect(Collectors.toList());
+    }
 
-            PaymentDTO.CustomerDTO customerDTO = new PaymentDTO.CustomerDTO();
-            customerDTO.setId(payment.getCustomer().getId());
-            dto.setCustomer(customerDTO);
+    @Override
+    public Page<PaymentDTO> findPaymentHistoryByCustomerId(Long customerId, Pageable pageable) {
+        return repo.findByCustomerId(customerId, pageable).map(this::toPaymentDTO);
+    }
 
-            dto.setAmount(payment.getAmount());
-            dto.setRemark(payment.getRemark());
-            dto.setPaymentDate(payment.getPaymentDate());
+    private PaymentDTO toPaymentDTO(Payment payment) {
+        PaymentDTO dto = new PaymentDTO();
+        dto.setId(payment.getId());
 
-            return dto;
-        }).collect(Collectors.toList());
+        PaymentDTO.CustomerDTO customerDTO = new PaymentDTO.CustomerDTO();
+        customerDTO.setId(payment.getCustomer().getId());
+        dto.setCustomer(customerDTO);
+
+        dto.setAmount(payment.getAmount());
+        dto.setRemark(payment.getRemark());
+        dto.setPaymentDate(payment.getPaymentDate());
+        return dto;
     }
     
     @Override

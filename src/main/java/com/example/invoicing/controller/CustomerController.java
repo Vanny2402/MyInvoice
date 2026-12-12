@@ -2,6 +2,7 @@ package com.example.invoicing.controller;
 
 import com.example.invoicing.dto.PaymentDTO;
 import com.example.invoicing.dto.SaleDTO;
+import com.example.invoicing.dto.SaleListDTO;
 import com.example.invoicing.entity.Customer;
 import com.example.invoicing.entity.Payment;
 import com.example.invoicing.entity.Sale;
@@ -9,6 +10,10 @@ import com.example.invoicing.service.CustomerService;
 import com.example.invoicing.service.PaymentService;
 import com.example.invoicing.service.SaleService;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -64,9 +69,34 @@ public class CustomerController {
         return ResponseEntity.ok(paymentService.findByCustomerId(id));
     }
 
+    @GetMapping("/{id}/payments/history")
+    public ResponseEntity<Page<PaymentDTO>> findPaymentHistoryByCustomer(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Pageable pageable = historyPage(page, size, "paymentDate");
+        return ResponseEntity.ok(paymentService.findPaymentHistoryByCustomerId(id, pageable));
+    }
+
     @GetMapping("/{id}/sales")
     public ResponseEntity<List<SaleDTO>> findSalesByCustomer(@PathVariable Long id) {
         return ResponseEntity.ok(saleService.findSaleByCustomerId(id));
+    }
+
+    @GetMapping("/{id}/sales/history")
+    public ResponseEntity<Page<SaleListDTO>> findSaleHistoryByCustomer(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Pageable pageable = historyPage(page, size, "createdAt");
+        return ResponseEntity.ok(saleService.findSaleHistoryByCustomerId(id, pageable));
+    }
+
+    private static Pageable historyPage(int page, int size, String sortProperty) {
+        return PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 50),
+                Sort.by(Sort.Order.desc(sortProperty), Sort.Order.desc("id")));
     }
 
 }

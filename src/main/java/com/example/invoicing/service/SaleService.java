@@ -23,6 +23,7 @@ public interface SaleService {
     void delete(Long id);
 
     List<SaleDTO> findSaleByCustomerId(Long customerId);
+    Page<SaleListDTO> findSaleHistoryByCustomerId(Long customerId, Pageable pageable);
 
     /* DATE FILTER */
     Page<SaleDTO> getSalesByDateRange(

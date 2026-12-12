@@ -18,10 +18,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.example.invoicing.entity.Customer;
+import com.example.invoicing.entity.Payment;
 import com.example.invoicing.entity.Product;
 import com.example.invoicing.entity.Sale;
 import com.example.invoicing.entity.SaleItem;
 import com.example.invoicing.repository.CustomerRepository;
+import com.example.invoicing.repository.PaymentRepository;
 import com.example.invoicing.repository.ProductRepository;
 import com.example.invoicing.repository.SaleRepository;
 
@@ -64,6 +66,9 @@ class ProductApiSampleApplicationTests {
 
 	@Autowired
 	private ProductRepository productRepository;
+
+	@Autowired
+	private PaymentRepository paymentRepository;
 
 	@Autowired
 	private SaleRepository saleRepository;
@@ -169,6 +174,47 @@ class ProductApiSampleApplicationTests {
 	}
 
 	@Test
+	void customerHistoryEndpointsReturnOnlyRequestedPage() throws Exception {
+		Customer customer = new Customer();
+		customer.setName("Customer history page test");
+		customer = customerRepository.save(customer);
+
+		for (int index = 0; index < 2; index++) {
+			Payment payment = new Payment();
+			payment.setCustomer(customer);
+			payment.setAmount(BigDecimal.valueOf(index + 1));
+			payment.setPaymentDate(LocalDateTime.now().plusMinutes(index));
+			paymentRepository.save(payment);
+
+			Sale sale = new Sale();
+			sale.setCustomer(customer);
+			sale.setCreatedAt(LocalDateTime.now().plusMinutes(index));
+			saleRepository.save(sale);
+		}
+
+		MockHttpSession session = authenticatedSession();
+
+		mockMvc.perform(get("/api/customers/" + customer.getId() + "/payments/history")
+				.param("page", "0")
+				.param("size", "1")
+				.session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.totalElements").value(2))
+				.andExpect(jsonPath("$.number").value(0));
+
+		mockMvc.perform(get("/api/customers/" + customer.getId() + "/sales/history")
+				.param("page", "0")
+				.param("size", "1")
+				.session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.totalElements").value(2))
+				.andExpect(jsonPath("$.content[0].customerName")
+						.value("Customer history page test"));
+	}
+
+	@Test
 	void loginCreatesSessionAndLogoutInvalidatesIt() throws Exception {
 		MvcResult csrfResult = mockMvc.perform(get("/api/auth/csrf"))
 				.andExpect(status().isOk())
@@ -209,5 +255,24 @@ class ProductApiSampleApplicationTests {
 
 		mockMvc.perform(get("/api/auth/session"))
 				.andExpect(status().isUnauthorized());
+	}
+
+	private MockHttpSession authenticatedSession() throws Exception {
+		MvcResult csrfResult = mockMvc.perform(get("/api/auth/csrf"))
+				.andExpect(status().isOk())
+				.andReturn();
+		Cookie csrfCookie = csrfResult.getResponse().getCookie("XSRF-TOKEN");
+		String csrfToken = objectMapper.readTree(csrfResult.getResponse().getContentAsString())
+				.get("token")
+				.asText();
+
+		MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
+				.cookie(csrfCookie)
+				.header("X-XSRF-TOKEN", csrfToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"username\":\"test-user\",\"password\":\"test-password\"}"))
+				.andExpect(status().isNoContent())
+				.andReturn();
+		return (MockHttpSession) loginResult.getRequest().getSession(false);
 	}
 }

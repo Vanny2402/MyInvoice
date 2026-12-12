@@ -245,6 +245,11 @@ public class SaleServiceImpl implements SaleService {
                 .collect(Collectors.toList());
     }
 
+    @Override
+    public Page<SaleListDTO> findSaleHistoryByCustomerId(Long customerId, Pageable pageable) {
+        return saleRepository.findHistoryByCustomerId(customerId, pageable);
+    }
+
     /* =====================================================
        PRIVATE HELPERS
     ===================================================== */

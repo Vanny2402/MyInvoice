@@ -27,6 +27,27 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
             """)
     List<Sale> findByCustomerIdWithDetails(@Param("customerId") Long customerId);
 
+    @Query(value = """
+            SELECT new com.example.invoicing.dto.SaleListDTO(
+                s.id,
+                c.id,
+                c.name,
+                s.totalPrice,
+                s.createdAt
+            )
+            FROM Sale s
+            JOIN s.customer c
+            WHERE c.id = :customerId
+            """,
+            countQuery = """
+                    SELECT COUNT(s)
+                    FROM Sale s
+                    WHERE s.customer.id = :customerId
+                    """)
+    Page<SaleListDTO> findHistoryByCustomerId(
+            @Param("customerId") Long customerId,
+            Pageable pageable);
+
     @Query("""
             SELECT COALESCE(SUM(s.totalPrice), 0)
             FROM Sale s

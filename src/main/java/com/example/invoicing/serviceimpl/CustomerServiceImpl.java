@@ -1,6 +1,5 @@
 package com.example.invoicing.serviceimpl;
 
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import com.example.invoicing.entity.Customer;
 import com.example.invoicing.repository.CustomerRepository;
@@ -21,7 +20,7 @@ public class CustomerServiceImpl implements CustomerService {
 
     @Override
     public List<Customer> findAll() {
-        return custoemrRepo.findAll(Sort.by(Sort.Direction.ASC, "name"));
+        return custoemrRepo.findAllForActivityOrder();
     }
 
     @Override
